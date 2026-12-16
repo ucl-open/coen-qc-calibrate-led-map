@@ -18,7 +18,8 @@ The workflow drives the arena and the camera and writes the raw sweep, nothing m
 
 - **The arena's rig list**: lib-coen-rigs' `ArenaHardware` (CoenRigs.Blocks), as in an arena task, after `ReadLabRig`. Every device in it must be in rig.yml and working, the lick detectors included, since the list opens them all. A calibration has no experiment folder (`NoExperimentFolder`), so no piece logs.
 - **rig.yml's `ledArena: { main: ... }`** with `camera: Camera-Overhead`, `ledCount`, its `tiles` (each `firstLed`, `ledCount`, `xCm`, `yCm`, the tile's centre in cm from the arena's lower-left corner) and `tileMapping: { threshold, settleFrames }`. The sweep refuses an entry naming another camera, with no `tileMapping`, or with tiles that overlap or run past `ledCount`.
-- **The overhead camera in Mono8**, seeing the whole floor. `threshold` is the grey level a lit LED's spot must exceed; `settleFrames` is how many camera frames to skip after the arena says a frame is shown.
+- **The arena's Arduino running the LedArena sketch** in Coen-Lab/hw-av-arena, firmware/LedArena (lib-coen-rigs keeps only the piece's side of the protocol). The LedArena piece refuses a sketch whose ready line's protocol number differs from its own (the line is `ARDUINO :: Ready! 400 LEDs, protocol 1`), or whose LED count is not the entry's `ledCount`, and stops the run at Start naming the arena.
+- **The overhead camera in Mono8**, seeing the whole floor (a BGR camera is read as grey by lib-coen-rigs' `LitRegion.Gray`, which turns each frame into grey bytes for the sweep). `threshold` is the grey level a lit LED's spot must exceed; `settleFrames` is how many camera frames to skip after the arena says a frame is shown.
 - **A dark room**: the dark frames at the start and end must see no spot, or app-rig-control refuses the sweep.
 
 ## A Run

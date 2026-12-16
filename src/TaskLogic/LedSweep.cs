@@ -8,7 +8,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
-using System.Runtime.InteropServices;
 
 namespace CoenQcCalibrateLedMap
 {
@@ -238,7 +237,6 @@ namespace CoenQcCalibrateLedMap
                 var said = new object();
                 LedSweepRun run = null;
                 var ready = false;
-                byte[] buffer = null;
                 Action<IList<LedSweepStep>> emit = steps =>
                 {
                     lock (said) foreach (var s in steps) observer.OnNext(s);
@@ -267,14 +265,15 @@ namespace CoenQcCalibrateLedMap
                         {
                             if (run == null) return;
                             if (ready && !run.Running) return;
-                            buffer = Pixels(image, buffer);
+                            int width, height, stride;
+                            var gray = LitRegion.Gray(image, out width, out height, out stride);
                             if (!ready)
                             {
-                                run.Look(buffer, image.Width, image.Height, image.WidthStep);
+                                run.Look(gray, width, height, stride);
                                 ready = true;
                                 steps = new[] { new LedSweepStep { Ready = true } };
                             }
-                            else steps = run.Frame(buffer, image.Width, image.Height, image.WidthStep);
+                            else steps = run.Frame(gray, width, height, stride);
                         }
                     }
                     catch (Exception e)
@@ -305,18 +304,6 @@ namespace CoenQcCalibrateLedMap
                 }, observer.OnError);
                 return new CompositeDisposable(entry, frames, replies, started);
             });
-        }
-
-        // The image's bytes, row by row as it holds them (WidthStep a row), into a buffer kept between frames.
-        static byte[] Pixels(IplImage image, byte[] buffer)
-        {
-            if (image.Depth != IplDepth.U8 || image.Channels != 1)
-                throw new InvalidOperationException(string.Format("the overhead camera's images are {0}-bit with {1} channels; the sweep reads 8-bit grey (rig.yml's pixelFormat Mono8)",
-                    (int)image.Depth & 0xFF, image.Channels));
-            var size = image.WidthStep * image.Height;
-            if (buffer == null || buffer.Length != size) buffer = new byte[size];
-            Marshal.Copy(image.ImageData, buffer, 0, size);
-            return buffer;
         }
     }
 }

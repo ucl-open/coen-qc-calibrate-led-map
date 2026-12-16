@@ -26,7 +26,7 @@ wheels = [
 ]
 
 [[package]]
-name = "coen-qc-calibrate-arena"
+name = "coen-qc-calibrate-led-map"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

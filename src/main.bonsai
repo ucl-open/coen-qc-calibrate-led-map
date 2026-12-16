@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <WorkflowBuilder Version="2.9.0"
                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                 xmlns:p1="clr-namespace:CoenQcCalibrateArena;assembly=Extensions"
+                 xmlns:p1="clr-namespace:CoenQcCalibrateLedMap;assembly=Extensions"
                  xmlns:rx="clr-namespace:Bonsai.Reactive;assembly=Bonsai.Core"
                  xmlns:orc="clr-namespace:CoenRigs.Core;assembly=CoenRigs.Core"
                  xmlns:orcl="clr-namespace:CoenRigs.Control;assembly=CoenRigs.Control"

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using CoenQcCalibrateArena;
+using CoenQcCalibrateLedMap;
 using CoenRigs.Devices;
 using CoenRigs.Rigs;
 using Microsoft.VisualStudio.TestTools.UnitTesting;

@@ -1,8 +1,8 @@
-# coen-qc-calibrate-arena
+# coen-qc-calibrate-led-map
 
 Maps the open arena's floor LEDs onto the overhead camera's image. The workflow (`src\main.bonsai`) lights each LED alone in turn and measures where the camera sees it. app-rig-control turns the sweep into the arena's LED map: each LED's pixel position and tile, the LEDs it could not find or found twice, and the fit from camera pixels to cm on the floor.
 
-Run it from app-rig-control's Calibrations page (LED Arena Map). It is a lib-coen-rigs project under `ExperimentControl`, which the page launches, watches and stops.
+Run it from app-rig-control's Calibrations page (LED Map). It is a lib-coen-rigs project under `ExperimentControl`, which the page launches, watches and stops.
 
 **Not yet run on an arena.** No arena hardware exists yet. The sweep's image maths and its order are tested on synthetic camera frames (`tests\Extensions.Tests`), the workflow builds against lib-coen-rigs' arena pieces, and app-rig-control's map is tested on synthetic sweeps. The first run needs the arena.
 
@@ -12,7 +12,7 @@ The arena is Hamid Türker's: the LED tile floor, its Arduino and its wiring. Th
 
 ## Bonsai Measures, app-rig-control Computes
 
-The workflow drives the arena and the camera and writes the raw sweep, nothing more. The spot finding is the task's own C# (`src\TaskLogic\LedSpots.cs`, `LedSweep.cs`, C# 5), since it runs on every camera frame; the map, the fit, the record and the backups are app-rig-control's Python (`arena_map.py`, called by `calibrations.py`'s `fit_run`), with tests, once the run has completed. The lab's rule (Pip, 7 Nov 2026) is that fits and derived files are tested Python, never C# in a workflow.
+The workflow drives the arena and the camera and writes the raw sweep, nothing more. The spot finding is the task's own C# (`src\TaskLogic\LedSpots.cs`, `LedSweep.cs`, C# 5), since it runs on every camera frame; the map, the fit, the record and the backups are app-rig-control's Python (`led_map.py`, called by `calibrations.py`'s `fit_run`), with tests, once the run has completed. The lab's rule (Pip, 7 Nov 2026) is that fits and derived files are tested Python, never C# in a workflow.
 
 ## What It Takes
 
@@ -23,7 +23,7 @@ The workflow drives the arena and the camera and writes the raw sweep, nothing m
 
 ## A Run
 
-1. On the Calibrations page, press LED Arena Map's **Calibrate** and give your Lab PIN.
+1. On the Calibrations page, press LED Map's **Calibrate** and give your Lab PIN.
 2. **Ready** once every piece is ready and the first camera image after the arena's entry is read has been measured (`CalibrationReady`, this workflow's stage in ArenaHardware's `WorkflowStages`). Press **Start Calibration** (Go). The workflow declares no commands of its own.
 3. The sweep: a dark frame (every LED off), each LED alone in white, then a dark frame again. Each frame is sent on `LedArena-Main.Commands`; the sweep waits for the arena's Arduino to say it is shown (`ARDUINO :: MSG - Bitmask (immediate)` on `LedArena-Main.Data`), skips `settleFrames` camera frames and measures the next. The `led` metric names each step, such as `Step 5 of 402: LED 3 on tile01`.
 4. **Finished** once every row is written and every LED is off; the `points` metric says how many LEDs were measured. app-rig-control then makes the map and the page shows it. A Stop turns every LED off as the workflow ends (the LedArena piece).
@@ -44,7 +44,7 @@ The workflow writes `calibration\LedArena-Main-Sweep.csv` beside rig.yml with Co
 | `secondPixels` | The second largest spot's pixels, 0 with one spot |
 | `width`, `height` | The image's size |
 
-Once the run completes, app-rig-control writes `calibration\LedArena-Main-Map.json`: when, who, the machine, the sweep's threshold and image size, each LED's pixel position, tile and flag (`missing`, `twice` or `shared`), each tile's pixel centre and fit residual, and the pixel-to-cm fit. The run's sweep moves to `runs\led-map\<run>\`, and the map being replaced to `_backups\`. No rig.yml key points at the map yet: no workflow reads it.
+Once the run completes, app-rig-control writes `calibration\LedArena-Main-Map.json`: when, who, the machine, the raw file's name, the image size, each LED's pixel position, tile, pixels, peak and flag (`missing`, `twice` or `shared`), each tile's pixel centre, LEDs found and fit residual, and the pixel-to-cm fit (`model`, both 3 x 3 matrices, `rmsCm`, `maxCm`, `cmPerPixel` at the image's centre, `mirrored`, `rotationDeg`). The fit is a homography from the complete tiles' pixel centres to their `xCm`, `yCm` (an overhead camera seeing a flat floor is projective, which an affine fit is not, and her `AVA_LEDMapper` fitted one too), affine with only 4 complete tiles, none with fewer (`noFit` says why). The run's sweep moves to `runs\led-map\<start>_LEDMAP\`, and the map being replaced to `_backups\`. No rig.yml key points at the map yet: no workflow reads it.
 
 ## What Replaced Her Picker
 

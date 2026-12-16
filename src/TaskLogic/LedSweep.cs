@@ -10,7 +10,7 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Runtime.InteropServices;
 
-namespace CoenQcCalibrateArena
+namespace CoenQcCalibrateLedMap
 {
     /// <summary>One row of the sweep's raw file: the LED lit (-1 for a dark frame, every LED off) and what the camera saw.</summary>
     public class LedSweepRow

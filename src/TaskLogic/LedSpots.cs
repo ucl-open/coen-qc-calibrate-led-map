@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace CoenQcCalibrateArena
+namespace CoenQcCalibrateLedMap
 {
     /// <summary>
     /// What one grey camera frame shows above a threshold: how many separate lit spots, and the largest one's size,

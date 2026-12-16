@@ -1,5 +1,5 @@
 [project]
-name = "coen-qc-calibrate-arena"
+name = "coen-qc-calibrate-led-map"
 description = "The LED arena calibration's environment: the lab's coen-rigs, whose Bonsai setup .bonsai\\Setup.ps1 runs."
 authors = [{ name = "Giana Lee", email = "giana3015@gmail.com" }]
 license = "MIT"

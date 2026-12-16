@@ -1,52 +1,23 @@
-[build-system]
-requires = ["uv_build>=0.8.22"]
-build-backend = "uv_build"
-
 [project]
-name = "ucl-open-coen-qc-calibrate-arena"
-description = "A library that defines a coen-rigs data schema for the coen-qc-calibrate-arena experiment."
-authors = [ {name = "Giana Lee", email = "giana3015@gmail.com"}]
+name = "coen-qc-calibrate-arena"
+description = "The LED arena calibration's environment: the lab's coen-rigs, whose Bonsai setup .bonsai\\Setup.ps1 runs."
+authors = [{ name = "Giana Lee", email = "giana3015@gmail.com" }]
 license = "MIT"
 requires-python = ">=3.13, <3.14"
-classifiers = [
-    "Programming Language :: Python :: 3.13",
-    "Operating System :: Microsoft :: Windows",
-]
-version = "0.0.0-rc1"
-readme = {file = "README.md", content-type = "text/markdown"}
-
+version = "0.1.0"
 dependencies = [
-  "swc-aeon>=0.2.0",
   "coen-rigs",
-  "pydantic-settings"
 ]
 
-# [project.urls]
-# Documentation = "https://coen-lab.github.io/Ucl.Open.CoenQcCalibrateArena/"
-# Repository = "https://github.com/CoenRigs/Ucl.Open.CoenQcCalibrateArena/"
-# Issues = "https://github.com/CoenRigs/Ucl.Open.CoenQcCalibrateArena/issues"
-# Changelog = "https://github.com/CoenRigs/Ucl.Open.CoenQcCalibrateArena/releases"
-[project.scripts]
-coen-qc-calibrate-arena = "ucl_open_coen_qc_calibrate_arena.cli:main"
-regenerate-schemas = "ucl_open_coen_qc_calibrate_arena.regenerate:main"
-
-[tool.ruff]
-line-length = 120
-target-version = 'py313'
-
-[tool.ruff.lint]
-extend-select = ['Q', 'RUF100', 'C90', 'I']
-extend-ignore = []
-mccabe = { max-complexity = 14 }
-pydocstyle = { convention = 'google' }
-
-[tool.codespell]
-skip = '.git,*.pdf,*.svg,./bonsai,*.bonsai,./docs/_build,uv.lock,*Generated.cs'
-ignore-words-list = 'nd'
+[dependency-groups]
+dev = ["pytest"]
 
 [tool.uv]
-required-version = '>=0.8.4'
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.uv.sources]
+# lib-coen-rigs' release wheel, the same release in every lab workflow. app-rig-setup's update-workflows moves this pin.
 coen-rigs = { url = "https://github.com/Coen-Lab/lib-coen-rigs/releases/download/v2.1.1/coen_rigs-2.1.1-py3-none-any.whl" }
-swc-aeon = { git = "https://github.com/SainsburyWellcomeCentre/aeon_api.git", branch = "main" }

@@ -1,9 +1,283 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <WorkflowBuilder Version="2.9.0"
                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xmlns:p1="clr-namespace:CoenQcCalibrateArena;assembly=Extensions"
+                 xmlns:rx="clr-namespace:Bonsai.Reactive;assembly=Bonsai.Core"
+                 xmlns:orc="clr-namespace:CoenRigs.Core;assembly=CoenRigs.Core"
+                 xmlns:orcl="clr-namespace:CoenRigs.Control;assembly=CoenRigs.Control"
+                 xmlns:scr="clr-namespace:Bonsai.Scripting.Expressions;assembly=Bonsai.Scripting.Expressions"
+                 xmlns:io="clr-namespace:Bonsai.IO;assembly=Bonsai.System"
+                 xmlns:orl="clr-namespace:CoenRigs.Logging;assembly=CoenRigs.Logging"
+                 xmlns:lv="clr-namespace:CoenRigs.LiveView;assembly=CoenRigs.LiveView"
                  xmlns="https://bonsai-rx.org/2018/workflow">
+  <Description>Maps the open arena's floor LEDs onto the overhead camera's image: at Go, a dark frame (every LED off), each LED of rig.yml's ledArena alone in turn, and a dark frame again, each measured on Camera-Overhead once the arena's Arduino says the frame is shown and tileMapping.settleFrames camera frames have passed, at tileMapping.threshold (LedSweep, this task's own class). Each step is one row of calibration\LedArena-Main-Sweep.csv beside this machine's rig.yml: the largest lit spot's centre, pixels and peak, how many spots there were, and the second spot's pixels. It measures only: app-rig-control turns the sweep into calibration\LedArena-Main-Map.json (each LED's pixel position and tile, LEDs not found or found twice, and the pixel-to-cm fit from the tiles' xCm and yCm), with backups. The devices are the arena's rig list (CoenRigs.Blocks ArenaHardware) after ReadLabRig; a calibration has no experiment folder (NoExperimentFolder), so no piece logs. Ready once every piece is ready and a camera image was measured (CalibrationReady); Go runs the sweep; Finished once every row is written and every LED is off. A stop turns every LED off as the workflow ends (the LedArena piece).</Description>
   <Workflow>
-    <Nodes />
-    <Edges />
+    <Nodes>
+      <Expression xsi:type="ExternalizedMapping">
+        <Property Name="ConfigRoot" DisplayName="ConfigRoot" Description="The root under which each machine has its own configuration directory, &lt;ConfigRoot&gt;\&lt;RIG&gt;\rig.yml; the sweep is written into calibration\ there." />
+      </Expression>
+      <Expression xsi:type="IncludeWorkflow" Path="CoenRigs.Rigs:ReadLabRig.bonsai">
+        <Description>This machine's rig.yml (ConfigRoot\&lt;RIG&gt;\rig.yml) read once into the lab rig model: RigConfigs, RigFile and ConfigRoot, which every device piece reads. First, before anything that reads them.</Description>
+        <ConfigRoot>C:\Coen-Lab-Local\RigConfigs</ConfigRoot>
+      </Expression>
+      <Expression xsi:type="IncludeWorkflow" Path="CoenRigs.Logging:NoExperimentFolder.bonsai">
+      </Expression>
+      <Expression xsi:type="ExternalizedMapping">
+        <Property Name="SubjectId" />
+        <Property Name="SessionId" />
+        <Property Name="LaunchId" Description="The launcher's run id; the launch's own, from app-rig-control." />
+      </Expression>
+      <Expression xsi:type="GroupWorkflow">
+        <Name>Initialization</Name>
+        <Description>The experiment controller (CoenRigs.Control, ExperimentControl) over TCP 5561, which the rig agent relays, with no commands of its own: Go starts the sweep. Reports Recording at Go.</Description>
+        <Workflow>
+          <Nodes>
+            <Expression xsi:type="ExternalizedMapping">
+              <Property Name="SubjectId" />
+              <Property Name="SessionId" />
+              <Property Name="LaunchId" />
+            </Expression>
+            <Expression xsi:type="IncludeWorkflow" Path="CoenRigs.Control:ExperimentControl.bonsai">
+              <SubjectId />
+              <SessionId />
+              <LaunchId />
+              <ControlEndpoint>@tcp://127.0.0.1:5561</ControlEndpoint>
+              <Parameters />
+              <Commands />
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>ExperimentGo</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="orcl:ReportPhase">
+                <orcl:Phase>Recording</orcl:Phase>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Description>Ends headless Bonsai when it is still running 2 s after the controller's stop: a device or the live view's publisher threads held up in teardown would keep Bonsai running until the agent's kill; exit code 1 after any other end. Nothing in the editor.</Description>
+              <Combinator xsi:type="orcl:EndAfterStop">
+                <orcl:GraceSeconds>2</orcl:GraceSeconds>
+              </Combinator>
+            </Expression>
+          </Nodes>
+          <Edges>
+            <Edge From="0" To="1" Label="Source1" />
+            <Edge From="2" To="3" Label="Source1" />
+          </Edges>
+        </Workflow>
+      </Expression>
+      <Expression xsi:type="GroupWorkflow">
+        <Name>Hardware</Name>
+        <Description>The arena's rig list (CoenRigs.Blocks ArenaHardware), as in an arena task: each piece from its rig.yml entry, opened and readied, Ready from its ReadyGate, which also waits for this workflow's own CalibrationReady (WorkflowStages). The camera at rig.yml's binning (Binning blank).</Description>
+        <Workflow>
+          <Nodes>
+            <Expression xsi:type="IncludeWorkflow" Path="CoenRigs.Blocks:ArenaHardware.bonsai">
+              <Binning xsi:nil="true" />
+              <WorkflowStages>CalibrationReady</WorkflowStages>
+            </Expression>
+          </Nodes>
+          <Edges />
+        </Workflow>
+      </Expression>
+      <Expression xsi:type="GroupWorkflow">
+        <Name>Calibration</Name>
+        <Description>The sweep (LedSweep, src\TaskLogic\LedSweep.cs) from the arena's entry (LedArena-Main), the overhead camera's images, the arena's reply lines (LedArena-Main.Data) and Go. Its frames go into LedArena-Main.Commands; its rows into calibration\LedArena-Main-Sweep.csv beside rig.yml, RigFile's folder (columns led, blobs, pixels, peak, x, y, secondPixels, width, height; led -1 for the dark frames; x and y NaN where no spot was seen; replaced every run); what it is on as the led metric. Ready (CalibrationReady) at the first camera image after the entry is read. After the last row: how many LEDs were measured as the points metric, then Finished.</Description>
+        <Workflow>
+          <Nodes>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>RigFile</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="io:GetDirectoryName" />
+            </Expression>
+            <Expression xsi:type="Format">
+              <Format>{0}\calibration\LedArena-Main-Sweep.csv</Format>
+            </Expression>
+            <Expression xsi:type="rx:SelectMany">
+              <Name>WriteSweep</Name>
+              <Description>The sweep file, opened only once its path is known: a CsvWriter creates its file when the workflow starts, from whatever FileName it has then, and RigFile (an AsyncSubject) arrives a moment later. Started by the path, it writes the rows SweepRows carries.</Description>
+              <Workflow>
+                <Nodes>
+                  <Expression xsi:type="WorkflowInput">
+                    <Name>Source1</Name>
+                  </Expression>
+                  <Expression xsi:type="PropertyMapping">
+                    <PropertyMappings>
+                      <Property Name="FileName" />
+                    </PropertyMappings>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>SweepRows</Name>
+                  </Expression>
+                  <Expression xsi:type="orl:CsvWriter">
+                    <io:FileName>LedArena-Main-Sweep.csv</io:FileName>
+                    <io:Append>false</io:Append>
+                    <io:Overwrite>true</io:Overwrite>
+                    <io:Suffix>None</io:Suffix>
+                    <io:IncludeHeader>true</io:IncludeHeader>
+                    <orl:AutoFlush>false</orl:AutoFlush>
+                    <orl:PublishRows>false</orl:PublishRows>
+                  </Expression>
+                  <Expression xsi:type="WorkflowOutput" />
+                </Nodes>
+                <Edges>
+                  <Edge From="0" To="1" Label="Source1" />
+                  <Edge From="1" To="3" Label="Source2" />
+                  <Edge From="2" To="3" Label="Source1" />
+                  <Edge From="3" To="4" Label="Source1" />
+                </Edges>
+              </Workflow>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>LedArena-Main</Name>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>Camera-Overhead.Data</Name>
+            </Expression>
+            <Expression xsi:type="MemberSelector">
+              <Selector>Value.Image</Selector>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>LedArena-Main.Data</Name>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>ExperimentGo</Name>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="p1:LedSweep">
+                <p1:MinBlobPixels>3</p1:MinBlobPixels>
+                <p1:Red>255</p1:Red>
+                <p1:Green>255</p1:Green>
+                <p1:Blue>255</p1:Blue>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject">
+              <Name>SweepSteps</Name>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>SweepSteps</Name>
+            </Expression>
+            <Expression xsi:type="scr:ExpressionCondition">
+              <scr:Expression>Ready</scr:Expression>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:Take">
+                <rx:Count>1</rx:Count>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="orc:AnnounceStage">
+                <orc:Stage>CalibrationReady</orc:Stage>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="MulticastSubject">
+              <Name>ReadyStages</Name>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>SweepSteps</Name>
+            </Expression>
+            <Expression xsi:type="scr:ExpressionCondition">
+              <scr:Expression>Frame != null</scr:Expression>
+            </Expression>
+            <Expression xsi:type="MemberSelector">
+              <Selector>Frame</Selector>
+            </Expression>
+            <Expression xsi:type="MulticastSubject">
+              <Name>LedArena-Main.Commands</Name>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>SweepSteps</Name>
+            </Expression>
+            <Expression xsi:type="scr:ExpressionCondition">
+              <scr:Expression>Row != null</scr:Expression>
+            </Expression>
+            <Expression xsi:type="scr:ExpressionTransform">
+              <scr:Expression>new(Row.Led as led, Row.Blobs as blobs, Row.Pixels as pixels, Row.Peak as peak, Row.X as x, Row.Y as y, Row.SecondPixels as secondPixels, Row.Width as width, Row.Height as height)</scr:Expression>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject">
+              <Name>SweepRows</Name>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>SweepSteps</Name>
+            </Expression>
+            <Expression xsi:type="scr:ExpressionCondition">
+              <scr:Expression>Prompt != null</scr:Expression>
+            </Expression>
+            <Expression xsi:type="MemberSelector">
+              <Selector>Prompt</Selector>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="orcl:ReportMetric">
+                <orcl:Name>led</orcl:Name>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>SweepSteps</Name>
+            </Expression>
+            <Expression xsi:type="scr:ExpressionCondition">
+              <scr:Expression>Done</scr:Expression>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="rx:Take">
+                <rx:Count>1</rx:Count>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="Format">
+              <Format>{0} LEDs measured</Format>
+              <Selector>Measured</Selector>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="orcl:ReportMetric">
+                <orcl:Name>points</orcl:Name>
+              </Combinator>
+            </Expression>
+            <Expression xsi:type="Combinator">
+              <Combinator xsi:type="orcl:ReportPhase">
+                <orcl:Phase>Finished</orcl:Phase>
+              </Combinator>
+            </Expression>
+          </Nodes>
+          <Edges>
+            <Edge From="0" To="1" Label="Source1" />
+            <Edge From="1" To="2" Label="Source1" />
+            <Edge From="2" To="3" Label="Source1" />
+            <Edge From="4" To="9" Label="Source1" />
+            <Edge From="5" To="6" Label="Source1" />
+            <Edge From="6" To="9" Label="Source2" />
+            <Edge From="7" To="9" Label="Source3" />
+            <Edge From="8" To="9" Label="Source4" />
+            <Edge From="9" To="10" Label="Source1" />
+            <Edge From="11" To="12" Label="Source1" />
+            <Edge From="12" To="13" Label="Source1" />
+            <Edge From="13" To="14" Label="Source1" />
+            <Edge From="14" To="15" Label="Source1" />
+            <Edge From="16" To="17" Label="Source1" />
+            <Edge From="17" To="18" Label="Source1" />
+            <Edge From="18" To="19" Label="Source1" />
+            <Edge From="20" To="21" Label="Source1" />
+            <Edge From="21" To="22" Label="Source1" />
+            <Edge From="22" To="23" Label="Source1" />
+            <Edge From="24" To="25" Label="Source1" />
+            <Edge From="25" To="26" Label="Source1" />
+            <Edge From="26" To="27" Label="Source1" />
+            <Edge From="28" To="29" Label="Source1" />
+            <Edge From="29" To="30" Label="Source1" />
+            <Edge From="30" To="31" Label="Source1" />
+            <Edge From="31" To="32" Label="Source1" />
+            <Edge From="32" To="33" Label="Source1" />
+          </Edges>
+        </Workflow>
+      </Expression>
+      <Expression xsi:type="lv:StreamDevices">
+        <Name>LiveView</Name>
+        <Description>Streams every rig.yml device this workflow publishes (its &lt;Device&gt;.Data) to app-rig-control's live view (CoenRigs.LiveView): data on TCP 5556, video on 5558, as in every lab workflow. Last, with nothing feeding it: it finds only subjects built before it.</Description>
+        <lv:DataPort>5556</lv:DataPort>
+        <lv:VideoPort>5558</lv:VideoPort>
+      </Expression>
+    </Nodes>
+    <Edges>
+      <Edge From="0" To="1" Label="Source1" />
+      <Edge From="3" To="4" Label="Source1" />
+    </Edges>
   </Workflow>
 </WorkflowBuilder>

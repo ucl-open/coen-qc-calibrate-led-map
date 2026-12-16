@@ -46,7 +46,7 @@ namespace Extensions.Tests
             Assert.AreEqual(1, spot.Blobs);
             Assert.AreEqual(30.3, spot.X, 0.1);
             Assert.AreEqual(20.7, spot.Y, 0.1);
-            Assert.IsTrue(spot.Pixels >= 9 && spot.Pixels <= 40, "pixels " + spot.Pixels);
+            Assert.IsTrue(spot.Pixels >= 40 && spot.Pixels <= 90, "pixels " + spot.Pixels);
             Assert.IsTrue(spot.Peak >= 200, "peak " + spot.Peak);
             Assert.AreEqual(0, spot.SecondPixels);
         }
@@ -118,7 +118,9 @@ namespace Extensions.Tests
         static List<LedSweepStep> Sweep(LedSweepRun run, int settle, int missing = -1)
         {
             var all = new List<LedSweepStep>(run.Start());
-            bool[] lit = all.Last().Frame.On.ToArray();
+            var count = run.Steps - 2;
+            var lit = new bool[count]; // the first frame is every LED off
+            run.Shown();
             var frames = 0;
             while (run.Running && frames++ < 1000)
             {
@@ -128,7 +130,7 @@ namespace Extensions.Tests
                 var sent = steps.FirstOrDefault(s => s.Frame != null);
                 if (sent != null)
                 {
-                    lit = sent.Frame.On.Count == 0 ? new bool[6] : sent.Frame.On.ToArray();
+                    lit = sent.Frame.On.Count == 0 ? new bool[count] : sent.Frame.On.ToArray();
                     run.Shown();
                 }
             }

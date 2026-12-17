@@ -4,9 +4,8 @@ History is in `git log`.
 
 ## Open
 
-- Pin a lib-coen-rigs release with the arena pieces (`ArenaHardware`, `LedArena`, the `ledArena` rig model) once lib's arena branch is released: until then the released pin does not build (`LedFrame` and `LedArena` are missing from CoenRigs.Devices 2.1.1).
 - Run it on the arena: check the run time (about 55 s for 400 LEDs), that the dark frames see nothing, that each LED's spot is one blob at `threshold`, and that Stop mid-sweep turns every LED off.
-- A rig.yml key for the map once a workflow reads it (an arena task placing stimuli in cm).
+- A rig.yml key for the map once a workflow reads it (an arena task placing stimuli in cm). Today none does: coen-arena-localization maps the tiles itself at each launch.
 
 ## Decided
 

@@ -10,7 +10,7 @@
                  xmlns:orl="clr-namespace:CoenRigs.Logging;assembly=CoenRigs.Logging"
                  xmlns:lv="clr-namespace:CoenRigs.LiveView;assembly=CoenRigs.LiveView"
                  xmlns="https://bonsai-rx.org/2018/workflow">
-  <Description>Maps the open arena's floor LEDs onto the overhead camera's image: at Go, a dark frame (every LED off), each LED of rig.yml's ledArena alone in turn, and a dark frame again, each measured on Camera-Overhead once the arena's Arduino says the frame is shown and tileMapping.settleFrames camera frames have passed, at tileMapping.threshold (LedSweep, this task's own class). Each step is one row of calibration\LedArena-Main-Sweep.csv beside this machine's rig.yml: the largest lit spot's centre, pixels and peak, how many spots there were, and the second spot's pixels. It measures only: app-rig-control turns the sweep into calibration\LedArena-Main-Map.json (each LED's pixel position and tile, LEDs not found or found twice, and the pixel-to-cm fit from the tiles' xCm and yCm), with backups. The devices are the arena's rig list (CoenRigs.Blocks ArenaHardware) after ReadLabRig; a calibration has no experiment folder (NoExperimentFolder), so no piece logs. Ready once every piece is ready and a camera image was measured (CalibrationReady); Go runs the sweep; Finished once every row is written and every LED is off. A stop turns every LED off as the workflow ends (the LedArena piece).</Description>
+  <Description>Maps the open arena's floor LEDs onto the overhead camera's image. At Go it first finds the brightness: a dark frame (every LED off), whose dark level is the lowest grey level with no spot, then up to 5 probe LEDs spread along the strip, each alone at brightness 1, 2, 4 ... 128, 255 until the camera sees every probe; the threshold is halfway between the dark level and the weakest probe's peak (calibration\LedArena-Main-Brightness.csv, one row per probe measured). Then, at that brightness and threshold, a dark frame, each LED of rig.yml's ledArena alone in turn, and a dark frame again, each measured on Camera-Overhead once the arena's Arduino says the frame is shown and tileMapping.settleFrames camera frames have passed (LedSweep, this task's own class). The brightness found is the calibration's only: rig.yml's ledArena brightness stays the task's and is not changed. Each step is one row of calibration\LedArena-Main-Sweep.csv beside this machine's rig.yml: the largest lit spot's centre, pixels and peak, how many spots there were, the second spot's pixels, and the brightness and threshold found. It measures only: app-rig-control turns the sweep into calibration\LedArena-Main-Map.json (each LED's pixel position and tile, LEDs not found or found twice, and the pixel-to-cm fit from the tiles' xCm and yCm), with backups. The devices are the arena's rig list (CoenRigs.Blocks ArenaHardware) after ReadLabRig; a calibration has no experiment folder (NoExperimentFolder), so no piece logs. Ready once every piece is ready and a camera image was measured (CalibrationReady); Go runs the sweep; Finished once every row is written and every LED is off. A stop turns every LED off as the workflow ends (the LedArena piece).</Description>
   <Workflow>
     <Nodes>
       <Expression xsi:type="ExternalizedMapping">
@@ -81,7 +81,7 @@
       </Expression>
       <Expression xsi:type="GroupWorkflow">
         <Name>Calibration</Name>
-        <Description>The sweep (LedSweep, src\TaskLogic\LedSweep.cs) from the arena's entry (LedArena-Main), the overhead camera's images, the arena's reply lines (LedArena-Main.Data) and Go. Its frames go into LedArena-Main.Commands; its rows into calibration\LedArena-Main-Sweep.csv beside rig.yml, RigFile's folder (columns led, blobs, pixels, peak, x, y, secondPixels, width, height; led -1 for the dark frames; x and y NaN where no spot was seen; replaced every run); what it is on as the led metric. Ready (CalibrationReady) at the first camera image after the entry is read. After the last row: how many LEDs were measured as the points metric, then Finished.</Description>
+        <Description>The sweep (LedSweep, src\TaskLogic\LedSweep.cs) from the arena's entry (LedArena-Main), the overhead camera's images, the arena's reply lines (LedArena-Main.Data) and Go. Its frames go into LedArena-Main.Commands; its brightness search's rows into calibration\LedArena-Main-Brightness.csv (columns brightness, led, blobs, pixels, peak, darkLevel; replaced every run); its sweep's rows into calibration\LedArena-Main-Sweep.csv beside rig.yml, RigFile's folder (columns led, blobs, pixels, peak, x, y, secondPixels, width, height, brightness, threshold; led -1 for the dark frames; x and y NaN where no spot was seen; brightness and threshold the search's, the same on every row; replaced every run); what it is on as the led metric. Ready (CalibrationReady) at the first camera image after the entry is read. After the last row: how many LEDs were measured as the points metric, then Finished.</Description>
         <Workflow>
           <Nodes>
             <Expression xsi:type="SubscribeSubject">
@@ -146,6 +146,7 @@
             <Expression xsi:type="Combinator">
               <Combinator xsi:type="p1:LedSweep">
                 <p1:MinBlobPixels>3</p1:MinBlobPixels>
+                <p1:PeakMargin>40</p1:PeakMargin>
                 <p1:Red>255</p1:Red>
                 <p1:Green>255</p1:Green>
                 <p1:Blue>255</p1:Blue>
@@ -192,7 +193,7 @@
               <scr:Expression>Row != null</scr:Expression>
             </Expression>
             <Expression xsi:type="scr:ExpressionTransform">
-              <scr:Expression>new(Row.Led as led, Row.Blobs as blobs, Row.Pixels as pixels, Row.Peak as peak, Row.X as x, Row.Y as y, Row.SecondPixels as secondPixels, Row.Width as width, Row.Height as height)</scr:Expression>
+              <scr:Expression>new(Row.Led as led, Row.Blobs as blobs, Row.Pixels as pixels, Row.Peak as peak, Row.X as x, Row.Y as y, Row.SecondPixels as secondPixels, Row.Width as width, Row.Height as height, Row.Brightness as brightness, Row.Threshold as threshold)</scr:Expression>
             </Expression>
             <Expression xsi:type="rx:PublishSubject">
               <Name>SweepRows</Name>
@@ -236,6 +237,56 @@
                 <orcl:Phase>Finished</orcl:Phase>
               </Combinator>
             </Expression>
+            <Expression xsi:type="Format">
+              <Format>{0}\calibration\LedArena-Main-Brightness.csv</Format>
+            </Expression>
+            <Expression xsi:type="rx:SelectMany">
+              <Name>WriteSearch</Name>
+              <Description>The brightness search's file, opened once its path is known as WriteSweep's is. Started by the path, it writes the rows SearchRows carries.</Description>
+              <Workflow>
+                <Nodes>
+                  <Expression xsi:type="WorkflowInput">
+                    <Name>Source1</Name>
+                  </Expression>
+                  <Expression xsi:type="PropertyMapping">
+                    <PropertyMappings>
+                      <Property Name="FileName" />
+                    </PropertyMappings>
+                  </Expression>
+                  <Expression xsi:type="SubscribeSubject">
+                    <Name>SearchRows</Name>
+                  </Expression>
+                  <Expression xsi:type="orl:CsvWriter">
+                    <io:FileName>LedArena-Main-Brightness.csv</io:FileName>
+                    <io:Append>false</io:Append>
+                    <io:Overwrite>true</io:Overwrite>
+                    <io:Suffix>None</io:Suffix>
+                    <io:IncludeHeader>true</io:IncludeHeader>
+                    <orl:AutoFlush>false</orl:AutoFlush>
+                    <orl:PublishRows>false</orl:PublishRows>
+                  </Expression>
+                  <Expression xsi:type="WorkflowOutput" />
+                </Nodes>
+                <Edges>
+                  <Edge From="0" To="1" Label="Source1" />
+                  <Edge From="1" To="3" Label="Source2" />
+                  <Edge From="2" To="3" Label="Source1" />
+                  <Edge From="3" To="4" Label="Source1" />
+                </Edges>
+              </Workflow>
+            </Expression>
+            <Expression xsi:type="SubscribeSubject">
+              <Name>SweepSteps</Name>
+            </Expression>
+            <Expression xsi:type="scr:ExpressionCondition">
+              <scr:Expression>SearchRow != null</scr:Expression>
+            </Expression>
+            <Expression xsi:type="scr:ExpressionTransform">
+              <scr:Expression>new(SearchRow.Brightness as brightness, SearchRow.Led as led, SearchRow.Blobs as blobs, SearchRow.Pixels as pixels, SearchRow.Peak as peak, SearchRow.DarkLevel as darkLevel)</scr:Expression>
+            </Expression>
+            <Expression xsi:type="rx:PublishSubject">
+              <Name>SearchRows</Name>
+            </Expression>
           </Nodes>
           <Edges>
             <Edge From="0" To="1" Label="Source1" />
@@ -265,6 +316,11 @@
             <Edge From="30" To="31" Label="Source1" />
             <Edge From="31" To="32" Label="Source1" />
             <Edge From="32" To="33" Label="Source1" />
+            <Edge From="1" To="34" Label="Source1" />
+            <Edge From="34" To="35" Label="Source1" />
+            <Edge From="36" To="37" Label="Source1" />
+            <Edge From="37" To="38" Label="Source1" />
+            <Edge From="38" To="39" Label="Source1" />
           </Edges>
         </Workflow>
       </Expression>

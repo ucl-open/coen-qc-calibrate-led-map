@@ -59,11 +59,19 @@ def test_no_launch_property_but_the_lab_ones(wf):
 
 
 def test_the_sweep_file_keeps_its_columns(wf):
-    # app-rig-control's arena_map reads these columns, led -1 for a dark frame.
+    # app-rig-control's led_map reads these columns, led -1 for a dark frame, brightness and threshold the same on every row.
     assert ("new(Row.Led as led, Row.Blobs as blobs, Row.Pixels as pixels, Row.Peak as peak, Row.X as x, Row.Y as y, "
-            "Row.SecondPixels as secondPixels, Row.Width as width, Row.Height as height)") in wf.text
+            "Row.SecondPixels as secondPixels, Row.Width as width, Row.Height as height, "
+            "Row.Brightness as brightness, Row.Threshold as threshold)") in wf.text
     assert "{0}\\calibration\\LedArena-Main-Sweep.csv" in wf.text
-    assert wf.text.count("orl:CsvWriter") == 1 and "<io:Overwrite>true</io:Overwrite>" in wf.text
+
+
+def test_the_brightness_search_has_its_own_file(wf):
+    # One row per probe measured, replaced each run like the sweep's.
+    assert ("new(SearchRow.Brightness as brightness, SearchRow.Led as led, SearchRow.Blobs as blobs, SearchRow.Pixels as pixels, "
+            "SearchRow.Peak as peak, SearchRow.DarkLevel as darkLevel)") in wf.text
+    assert "{0}\\calibration\\LedArena-Main-Brightness.csv" in wf.text
+    assert wf.text.count("orl:CsvWriter") == 2 and wf.text.count("<io:Overwrite>true</io:Overwrite>") == 2
 
 
 def test_the_sweep_drives_the_arena_and_reports(wf):

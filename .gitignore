@@ -84,3 +84,12 @@ ipython_config.py
 #   For a library or package, you might want to ignore these files since the code is
 #   intended to run in multiple environments; otherwise, check them in:
 # .python-version
+# Everything Setup and app-rig-control make in .bonsai (packages, Bonsai, the built Extensions.dll and the agent's
+# Extensions.sources.json build stamp beside it), as coen-qc-preflight-rig and the tasks: only the four set-up files are
+# kept. Without it the stamp the agent writes at a launch leaves the clone with uncommitted changes, and Rig Control
+# then refuses every later launch as off main (PINK-ACUTE, 18 Dec 2026).
+.bonsai/**
+!.bonsai/Bonsai.config
+!.bonsai/NuGet.config
+!.bonsai/Setup.cmd
+!.bonsai/Setup.ps1

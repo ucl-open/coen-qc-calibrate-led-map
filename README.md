@@ -73,6 +73,6 @@ Her `AVA_LEDPicker` was a WinForms window for lighting tiles and LEDs by hand, a
 
 ## Setup
 
-`scripts\deploy.ps1` (or `.bonsai\Setup.ps1`) installs Bonsai and the packages: it syncs the `.venv` from `uv.lock` (uv must be on PATH), then runs the lab's one Bonsai setup from the coen-rigs it pins. The lab's packages come from lib-coen-rigs; never bump them here by hand. It pins lib-coen-rigs 2.5.0, which carries `LedFrame.WithBrightness` (Coen-Lab/lib-coen-rigs#88) for the brightness search.
+`scripts\deploy.ps1` (or `.bonsai\Setup.ps1`) installs Bonsai and the packages: it syncs the `.venv` from `uv.lock` (uv must be on PATH), then runs the lab's one Bonsai setup from the coen-rigs it pins. The lab's packages come from lib-coen-rigs; never bump them here by hand. The brightness search needs `LedFrame.WithBrightness`, in lib-coen-rigs since 2.4.0 (Coen-Lab/lib-coen-rigs#88).
 
 Check a change without launching Bonsai: `uv run pytest` (`tests\test_workflow.py`, the lab's `workflow_lint` rules) and `scripts\check-workflow.ps1` (lib-coen-rigs' check-workflow, from the coen-rigs this repo pins: it compiles the C# as C# 5, runs `tests\Extensions.Tests` and builds the workflow; run `.bonsai\Setup.ps1` first).

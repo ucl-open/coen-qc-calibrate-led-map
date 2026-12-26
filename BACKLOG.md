@@ -5,7 +5,6 @@ History is in `git log`.
 ## Open
 
 - Run it on the arena: check the brightness and threshold the search finds (`LedArena-Main-Brightness.csv`), the run time (about 55 s for 400 LEDs), that the dark frames see nothing, that each LED's spot is one blob at the threshold found, and that Stop mid-sweep turns every LED off.
-- Pin the lib-coen-rigs release carrying `LedFrame.WithBrightness` (Coen-Lab/lib-coen-rigs#88) once Pip releases it; the workflow does not build against 2.3.0.
 - A rig.yml key for the map once a workflow reads it (an arena task placing stimuli in cm). Today none does: coen-arena-localization maps the tiles itself at each launch.
 
 ## Decided
